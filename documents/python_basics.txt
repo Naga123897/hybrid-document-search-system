@@ -1,0 +1,9 @@
+Python Programming Basics
+
+Python is a general-purpose programming language. It is used in web development, automation, data analysis, machine learning, and AI applications. Python code is designed to be readable and uses indentation to show blocks of code.
+
+A variable is a name that refers to a value. Common data types include strings for text, integers for whole numbers, floats for decimal numbers, and booleans for true or false values.
+
+A function is a reusable block of code that performs a task. Functions can receive input values called parameters and can return a result. A loop repeats a block of code. A conditional statement runs code only when a condition is true.
+
+Python packages provide reusable code. Developers commonly install packages with pip and use a virtual environment to keep the dependencies for one project separate from other projects.

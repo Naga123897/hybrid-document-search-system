@@ -1,0 +1,11 @@
+Machine Learning Basics
+
+Machine learning is a part of artificial intelligence. It allows a computer system to learn patterns from examples instead of relying only on fixed instructions written for every situation.
+
+In supervised learning, a model is trained using examples that include the correct answer, called a label. Classification predicts a category, such as whether an email is spam. Regression predicts a numerical value, such as a house price.
+
+In unsupervised learning, the data does not have supplied labels. A clustering method can group similar data points.
+
+A dataset is often divided into training and testing parts. The training data is used to fit the model. The testing data helps check how well the model works on data it did not use during training.
+
+A model can overfit when it learns the training examples too closely and performs poorly on new examples.

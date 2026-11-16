@@ -1,0 +1,62 @@
+Database Fundamentals
+
+A database is an organized place to store information so that it can be accessed and managed. A relational database stores data in tables. A table contains rows and columns. Each row represents a record, and each column represents a field.
+
+SQL stands for Structured Query Language. It is used to create, read, update, and delete data in relational databases. A SELECT statement reads data. An INSERT statement adds a record. An UPDATE statement changes existing data, and a DELETE statement removes data.
+
+A primary key uniquely identifies each row in a table. A foreign key connects a record in one table to a related record in another table.
+
+A database index helps the database find rows faster. Indexes can improve read performance, but they also require storage and can make data changes slower.
+
+
+NoSQL Databases
+
+NoSQL stands for Not Only SQL. It refers to databases that use data models other than the traditional relational table structure. NoSQL databases are often designed to handle large amounts of data, flexible data structures, and distributed applications.
+
+SQL vs NoSQL
+
+SQL databases store information in structured tables containing rows and columns. They commonly use predefined schemas and relationships between tables.
+
+NoSQL databases support different data models, such as documents, key-value pairs, column families, and graphs. They can support flexible data structures and are useful for applications that need to handle changing or large-scale data.
+
+Types of NoSQL Databases
+
+1. Document Databases
+
+Document databases store information as documents, commonly using JSON-like structures. Each document can contain different fields.
+
+Example: MongoDB.
+
+MongoDB is useful for applications that manage product information, user profiles, and other data with flexible structures.
+
+2. Key-Value Databases
+
+Key-value databases store information as pairs of keys and values. Each key is used to retrieve its associated value.
+
+Example: Redis.
+
+Redis is commonly used for caching, session management, and fast data access.
+
+3. Column-Family Databases
+
+Column-family databases organize information into rows and column families. They are designed to handle large amounts of distributed data.
+
+Example: Apache Cassandra.
+
+Cassandra is useful for applications that require high availability and large-scale data storage.
+
+4. Graph Databases
+
+Graph databases store information as nodes and relationships between nodes. They are useful for representing connected data.
+
+Example: Neo4j.
+
+Neo4j can be used for social networks, recommendation systems, and relationship analysis.
+
+When to Use SQL and NoSQL
+
+SQL databases are suitable when an application requires structured data, relationships between tables, and reliable transactions.
+
+NoSQL databases are suitable when an application needs flexible data structures, distributed storage, or a data model designed for specific access patterns.
+
+The choice between SQL and NoSQL depends on the application's requirements, data structure, scalability needs, and consistency requirements.

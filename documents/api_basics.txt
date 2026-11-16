@@ -1,0 +1,9 @@
+Application Programming Interface Basics
+
+An application programming interface, or API, is a way for one software application to communicate with another. An API defines how a request should be sent and what kind of response can be returned.
+
+A common web API uses HTTP. A client sends a request to a server, and the server sends a response. GET is commonly used to retrieve information. POST is commonly used to send new information. PUT or PATCH can update information, and DELETE can remove information.
+
+An API endpoint is a specific address where a client can access a function or resource. Many APIs use JSON to exchange data. JSON stores information using key-value pairs and lists.
+
+An API key is a secret value used by some services to identify or authorize an application. API keys should be stored securely and should not be committed to a public code repository.

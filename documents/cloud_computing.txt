@@ -1,0 +1,9 @@
+Cloud Computing Basics
+
+Cloud computing provides computing services over a network, usually the internet. These services can include servers, storage, databases, networking, and software.
+
+Cloud services allow an organization to use computing resources without buying and maintaining every physical server itself. Resources can often be increased or reduced based on demand.
+
+Infrastructure as a Service provides basic computing resources such as virtual machines, storage, and networks. Platform as a Service provides an environment for building and running applications. Software as a Service provides ready-to-use applications over the internet.
+
+Cloud storage keeps files or data on systems managed by a cloud provider. Users still need to manage access permissions, protect sensitive information, and plan backups according to their needs.

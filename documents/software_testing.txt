@@ -1,0 +1,11 @@
+Software Testing Fundamentals
+
+Software testing is the process of checking an application to find problems and to see whether it behaves as expected. A test case contains steps, input data, and an expected result.
+
+Functional testing checks what the application does. Non-functional testing checks qualities such as performance, usability, and security.
+
+A defect is a problem in the software. When a tester finds a defect, the tester records clear steps to reproduce it, the actual result, the expected result, and useful evidence.
+
+Regression testing checks that a change has not broken features that worked before. Smoke testing is a basic check that important parts of a new build work well enough for further testing.
+
+Testing reduces risk, but it cannot prove that software has no defects.

@@ -1,0 +1,8 @@
+
+llama-index
+chromadb
+google-genai
+python-dotenv
+pypdf
+rank-bm25
+httpx

@@ -1,0 +1,11 @@
+Cybersecurity Fundamentals
+
+Cybersecurity is the practice of protecting computers, networks, applications, and data from unauthorized access or damage. It includes technical controls and safe user practices.
+
+Authentication checks who a user is. A password is one common authentication method. Multi-factor authentication adds another proof of identity, such as a code from an authenticator application.
+
+Authorization decides what an authenticated user is allowed to do. For example, an administrator may be allowed to manage users, while a regular user may only view information.
+
+Encryption changes readable information into a protected form so that it cannot be easily understood without the correct key. Backups help recover information after accidental deletion, hardware failure, or a security incident.
+
+Users should avoid sharing passwords, use unique passwords, install security updates, and be careful with unexpected links and attachments.

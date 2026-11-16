@@ -1,0 +1,9 @@
+Artificial Intelligence Basics
+
+Artificial intelligence, or AI, is a field of computing that focuses on building systems that can perform tasks that normally need human intelligence. Examples include understanding language, recognizing images, finding patterns, and making predictions.
+
+An AI system receives input data and uses a method or model to produce an output. The quality of the output depends on the data, the model, and how the system is designed and tested.
+
+Generative AI is a type of AI that can create new content, such as text, images, or code. A large language model is trained on large amounts of text and can generate language based on the input it receives.
+
+AI systems do not understand every situation perfectly. Their outputs can be incorrect or incomplete, so important results should be checked.

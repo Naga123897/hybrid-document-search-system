@@ -1,0 +1,11 @@
+Data Analytics Fundamentals
+
+Data analytics is the process of examining data to find useful information and support decisions. A typical workflow includes collecting data, cleaning it, exploring it, analyzing it, and presenting the results.
+
+Data cleaning can include fixing incorrect values, handling missing information, removing duplicates, and using consistent formats. Poor data quality can lead to misleading results.
+
+A dashboard presents important measures and charts in one place. A key performance indicator, or KPI, is a measure used to track progress toward a goal.
+
+A chart should match the type of information being shown. A line chart is often used to show change over time. A bar chart is useful for comparing categories. A table is useful when readers need exact values.
+
+A good analysis explains what the data shows and also makes clear any limits in the data.
