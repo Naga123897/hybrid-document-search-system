@@ -385,3 +385,96 @@ Built as a practical project to explore document processing, embedding generatio
 ---
 
 **Project Focus:** AI Engineering | Document Processing | Embeddings | Vector Databases | Semantic Search | BM25 | Hybrid Retrieval
+
+
+
+# Week 3 – Complete RAG Architecture
+
+## Project Overview
+
+This project extends the Week 2 Hybrid Document Search System into a complete Retrieval-Augmented Generation (RAG) application.
+
+Users can ask questions about their stored documents. The application retrieves relevant information using hybrid search and sends the selected context to a hosted LLM for answer generation.
+
+## Architecture
+
+1. Documents are loaded and split into chunks.
+2. Gemini Embeddings converts document text into numerical vectors.
+3. ChromaDB stores and retrieves document vectors.
+4. BM25 performs keyword-based retrieval.
+5. Reciprocal Rank Fusion combines semantic and keyword rankings.
+6. The top relevant chunks are selected as context.
+7. Groq API sends the context and user question to the Qwen model.
+8. The model generates an answer using the supplied document context.
+
+## Technologies Used
+
+- Python
+- LlamaIndex
+- Gemini Embeddings
+- ChromaDB
+- BM25
+- Reciprocal Rank Fusion (RRF)
+- Groq API
+- Qwen language model
+- Pytest
+- PyMuPDF
+- Python dotenv
+
+## Main Files
+
+- `rag_pipeline.py` – Complete RAG question-answering pipeline.
+- `gemini_embeddings.py` – Gemini embedding generation.
+- `document_loader.py` – Document loading and processing.
+- `document_search.py` – Hybrid document retrieval.
+- `test_rag_pipeline.py` – RAG pipeline tests.
+- `test_gemini_errors.py` – Embedding API error-handling tests.
+- `test_document_loader.py` – Document loader tests.
+- `test_regression.py` – Regression tests.
+- `chroma_db/` – Persistent ChromaDB storage.
+- `documents/` – Source documents.
+
+## Run the Application
+
+Activate the virtual environment and install dependencies:
+
+```bash
+pip install -r requirements.txt
+```
+
+Configure the following variables in `.env`:
+
+```text
+GROQ_API_KEY=your_groq_api_key
+GROQ_MODEL=qwen/qwen3.8-27b
+```
+
+The Gemini API configuration required by the embedding module must also be present.
+
+Run the application:
+
+```bash
+python rag_pipeline.py
+```
+
+## Run Automated Tests
+
+Run the complete test suite:
+
+```bash
+python -m pytest -v
+```
+
+## Important RAG Behaviour
+
+- Uses semantic and keyword retrieval.
+- Combines rankings using RRF.
+- Limits the LLM context to the selected document chunks.
+- Instructs the LLM not to use outside knowledge.
+- Returns an abstention message when no relevant chunks are retrieved.
+- Handles empty model responses.
+- Allows API errors to propagate instead of confusing them with missing document information.
+
+## Security
+
+API keys are stored in environment variables and must not be committed to GitHub.

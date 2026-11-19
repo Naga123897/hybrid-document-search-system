@@ -6,3 +6,4 @@ python-dotenv
 pypdf
 rank-bm25
 httpx
+groq
