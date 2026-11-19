@@ -331,7 +331,6 @@ Answer using only the document context.
         max_completion_tokens=512
     )
 
-    
     if not response.choices:
         return "The model returned an empty answer."
 
@@ -415,4 +414,3 @@ if __name__ == "__main__":
             print("\nAn error occurred:")
             print(type(error).__name__, str(error))
             print("Please check the error before continuing.")
-
