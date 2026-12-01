@@ -2,12 +2,17 @@
 import rag_pipeline as rag
 
 
+# --------------------------------------------------
+# 1. TEST CONTEXT BUILDING
+# --------------------------------------------------
+
 def test_build_context_includes_document_information():
 
     chunks = [
         {
             "source": "databases.txt",
             "chunk_index": 5,
+            "citation_id": "S1",
             "text": "A primary key uniquely identifies each row."
         }
     ]
@@ -16,7 +21,12 @@ def test_build_context_includes_document_information():
 
     assert "databases.txt" in context
     assert "A primary key uniquely identifies each row." in context
+    assert "[S1]" in context
 
+
+# --------------------------------------------------
+# 2. TEST ANSWER GENERATION WITHOUT CHUNKS
+# --------------------------------------------------
 
 def test_generate_answer_without_chunks():
 
@@ -25,26 +35,25 @@ def test_generate_answer_without_chunks():
         []
     )
 
-    assert answer == (
-        "I don't know based on the provided documents."
-    )
+    assert answer == "I don't know"
 
+
+# --------------------------------------------------
+# 3. TEST CHUNK RETRIEVAL
+# --------------------------------------------------
 
 def test_retrieve_chunks_returns_maximum_three(monkeypatch):
 
-    # Use existing chunk IDs for this test.
     chunk_ids = [
         chunk["id"] for chunk in rag.all_chunks[:5]
     ]
 
-    # Mock the embedding function.
     monkeypatch.setattr(
         rag,
         "generate_embedding",
         lambda text: [0.1] * 768
     )
 
-    # Mock ChromaDB results.
     monkeypatch.setattr(
         rag.collection,
         "query",
@@ -54,7 +63,6 @@ def test_retrieve_chunks_returns_maximum_three(monkeypatch):
         }
     )
 
-    # Give BM25 positive scores for this controlled test.
     scores = [
         float(len(rag.all_chunks) - i)
         for i in range(len(rag.all_chunks))
@@ -74,7 +82,6 @@ def test_retrieve_chunks_returns_maximum_three(monkeypatch):
     assert len(results) > 0
 
 
-
 def test_retrieve_chunks_rejects_irrelevant_results(monkeypatch):
 
     chunk_ids = [
@@ -87,7 +94,6 @@ def test_retrieve_chunks_rejects_irrelevant_results(monkeypatch):
         lambda text: [0.1] * 768
     )
 
-    # Simulate irrelevant semantic search results.
     monkeypatch.setattr(
         rag.collection,
         "query",
@@ -97,7 +103,6 @@ def test_retrieve_chunks_rejects_irrelevant_results(monkeypatch):
         }
     )
 
-    # Simulate BM25 finding no keyword matches.
     monkeypatch.setattr(
         rag.bm25,
         "get_scores",
@@ -119,7 +124,6 @@ def test_answer_question_stops_when_no_chunks(monkeypatch):
         lambda query: []
     )
 
-    # If Groq generation is called, this test should fail.
     monkeypatch.setattr(
         rag,
         "generate_answer",
@@ -128,11 +132,9 @@ def test_answer_question_stops_when_no_chunks(monkeypatch):
         )
     )
 
-    # The function should safely stop without generating an answer.
     rag.answer_question(
         "What are the reasons for delivery delays?"
     )
-
 
 
 def test_retrieve_chunks_uses_bm25_when_semantic_has_no_hits(
@@ -175,6 +177,10 @@ def test_retrieve_chunks_uses_bm25_when_semantic_has_no_hits(
     assert results[0]["id"] == chunk_ids[0]
 
 
+# --------------------------------------------------
+# 4. TEST GROQ ANSWER GENERATION
+# --------------------------------------------------
+
 def test_generate_answer_uses_retrieved_context(monkeypatch):
 
     from types import SimpleNamespace
@@ -185,7 +191,10 @@ def test_generate_answer_uses_retrieved_context(monkeypatch):
         choices=[
             SimpleNamespace(
                 message=SimpleNamespace(
-                    content="A primary key uniquely identifies a row."
+                    content=(
+                        "A primary key uniquely identifies "
+                        "a row [S1]."
+                    )
                 )
             )
         ]
@@ -215,6 +224,7 @@ def test_generate_answer_uses_retrieved_context(monkeypatch):
         {
             "source": "databases.txt",
             "chunk_index": 5,
+            "citation_id": "S1",
             "text": "A primary key uniquely identifies each row."
         }
     ]
@@ -225,7 +235,7 @@ def test_generate_answer_uses_retrieved_context(monkeypatch):
     )
 
     assert answer == (
-        "A primary key uniquely identifies a row."
+        "A primary key uniquely identifies a row [S1]."
     )
 
     user_message = captured["messages"][1]["content"]
@@ -233,7 +243,6 @@ def test_generate_answer_uses_retrieved_context(monkeypatch):
     assert "What is a primary key?" in user_message
     assert "A primary key uniquely identifies each row." in user_message
     assert "databases.txt" in user_message
-
 
 
 def test_generate_answer_handles_empty_choices(monkeypatch):
@@ -262,6 +271,7 @@ def test_generate_answer_handles_empty_choices(monkeypatch):
         {
             "source": "databases.txt",
             "chunk_index": 5,
+            "citation_id": "S1",
             "text": "A primary key uniquely identifies each row."
         }
     ]
@@ -302,6 +312,7 @@ def test_generate_answer_handles_missing_message(monkeypatch):
         {
             "source": "databases.txt",
             "chunk_index": 5,
+            "citation_id": "S1",
             "text": "A primary key uniquely identifies each row."
         }
     ]
@@ -344,6 +355,7 @@ def test_generate_answer_handles_empty_text(monkeypatch):
         {
             "source": "databases.txt",
             "chunk_index": 5,
+            "citation_id": "S1",
             "text": "A primary key uniquely identifies each row."
         }
     ]
@@ -354,7 +366,6 @@ def test_generate_answer_handles_empty_text(monkeypatch):
     )
 
     assert answer == "The model returned an empty answer."
-
 
 
 def test_generate_answer_propagates_groq_api_errors(monkeypatch):
@@ -383,6 +394,7 @@ def test_generate_answer_propagates_groq_api_errors(monkeypatch):
         {
             "source": "databases.txt",
             "chunk_index": 5,
+            "citation_id": "S1",
             "text": "A primary key uniquely identifies each row."
         }
     ]
@@ -397,7 +409,155 @@ def test_generate_answer_propagates_groq_api_errors(monkeypatch):
         )
 
 
+# --------------------------------------------------
+# 5. TEST CITATION VALIDATION
+# --------------------------------------------------
+
+def test_validate_citations_accepts_valid_ids():
+
+    chunks = [
+        {"citation_id": "S1"},
+        {"citation_id": "S2"}
+    ]
+
+    answer = (
+        "Python is a programming language [S1]. "
+        "Python supports AI development [S2]."
+    )
+
+    result = rag.validate_citations(
+        answer,
+        chunks
+    )
+
+    assert result == answer
 
 
+def test_validate_citations_rejects_invalid_ids():
+
+    chunks = [
+        {"citation_id": "S1"},
+        {"citation_id": "S2"}
+    ]
+
+    answer = (
+        "Python is a programming language [S1]. "
+        "Python supports AI development [S4]."
+    )
+
+    result = rag.validate_citations(
+        answer,
+        chunks
+    )
+
+    assert result == (
+        "Unable to provide this answer because "
+        "it contains invalid citation IDs: [S4]"
+    )
 
 
+def test_validate_citations_rejects_answer_without_citations():
+
+    chunks = [
+        {"citation_id": "S1"}
+    ]
+
+    answer = "The answer contains no citation."
+
+    result = rag.validate_citations(
+        answer,
+        chunks
+    )
+
+    assert result == (
+        "Unable to provide this answer because "
+        "it does not contain any citation IDs."
+    )
+
+
+def test_validate_citations_accepts_exact_fallback():
+
+    chunks = [
+        {"citation_id": "S1"}
+    ]
+
+    answer = "I don't know"
+
+    result = rag.validate_citations(
+        answer,
+        chunks
+    )
+
+    assert result == "I don't know"
+
+
+# --------------------------------------------------
+# 6. TEST SOURCE ATTRIBUTION
+# --------------------------------------------------
+
+def test_display_sources_shows_pdf_page(capsys):
+
+    chunks = [
+        {
+            "citation_id": "S1",
+            "source": "pdf_test_document.pdf",
+            "chunk_index": 8,
+            "page_label": "1"
+        }
+    ]
+
+    answer = "The document explains embeddings [S1]."
+
+    rag.display_sources(
+        answer,
+        chunks
+    )
+
+    output = capsys.readouterr().out
+
+    assert "[S1]" in output
+    assert "pdf_test_document.pdf" in output
+    assert "Chunk: 8" in output
+    assert "Page: 1" in output
+
+
+def test_display_sources_does_not_show_fake_txt_page(capsys):
+
+    chunks = [
+        {
+            "citation_id": "S1",
+            "source": "python_basics.txt",
+            "chunk_index": 10,
+            "page_label": None
+        }
+    ]
+
+    answer = "Python is a programming language [S1]."
+
+    rag.display_sources(
+        answer,
+        chunks
+    )
+
+    output = capsys.readouterr().out
+
+    assert "python_basics.txt" in output
+    assert "Chunk: 10" in output
+    assert "Page:" not in output
+
+
+# --------------------------------------------------
+# 7. TEST TOKENIZATION
+# --------------------------------------------------
+
+def test_tokenize_removes_common_stopwords():
+
+    tokens = rag.tokenize(
+        "What are the reasons for delivery delays?"
+    )
+
+    assert tokens == [
+        "reasons",
+        "delivery",
+        "delays"
+    ]

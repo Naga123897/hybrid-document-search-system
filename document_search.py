@@ -84,7 +84,8 @@ for index, node in enumerate(nodes):
         "id": chunk_id,
         "text": chunk_text,
         "source": source_file,
-        "chunk_index": index
+        "chunk_index": index,
+        "page_label": node.metadata.get("page_label")
     })
 
 
@@ -135,10 +136,15 @@ for chunk in new_chunks:
     new_documents.append(chunk["text"])
     new_embeddings.append(embedding)
 
-    new_metadatas.append({
+    chunk_metadata = {
         "source": chunk["source"],
         "chunk_index": chunk["chunk_index"]
-    })
+    }
+
+    if chunk["page_label"] is not None:
+        chunk_metadata["page_label"] = chunk["page_label"]
+
+    new_metadatas.append(chunk_metadata)
 
 
 # Store all new embeddings together
@@ -156,6 +162,33 @@ if new_chunks:
 else:
 
     print("No new embeddings required.")
+
+# Update metadata for chunks that are already stored
+existing_chunks_to_update = [
+    chunk for chunk in all_chunks
+    if chunk["id"] in existing_ids
+]
+
+if existing_chunks_to_update:
+    updated_metadatas = []
+
+    for chunk in existing_chunks_to_update:
+        chunk_metadata = {
+            "source": chunk["source"],
+            "chunk_index": chunk["chunk_index"]
+        }
+
+        if chunk["page_label"] is not None:
+            chunk_metadata["page_label"] = chunk["page_label"]
+
+        updated_metadatas.append(chunk_metadata)
+
+    collection.update(
+        ids=[chunk["id"] for chunk in existing_chunks_to_update],
+        metadatas=updated_metadatas
+    )
+
+    print("Existing chunk metadata updated successfully!")
 
 
 # ==========================================

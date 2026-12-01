@@ -1,7 +1,6 @@
 
 import os
 import re
-import rag_pipeline as rag
 
 import chromadb
 from dotenv import load_dotenv
@@ -88,7 +87,8 @@ def load_existing_chunks():
             "id": chunk_id,
             "text": document,
             "source": metadata.get("source", "unknown"),
-            "chunk_index": metadata.get("chunk_index", "unknown")
+            "chunk_index": metadata.get("chunk_index", "unknown"),
+            "page_label": metadata.get("page_label")
         })
 
     if not chunks:
@@ -101,8 +101,8 @@ def load_existing_chunks():
 # 5. PREPARE BM25 SEARCH
 # --------------------------------------------------
 
-
 def tokenize(text):
+
     stopwords = {
         "what", "are", "the", "for", "is",
         "a", "an", "of", "in", "to", "and",
@@ -173,17 +173,13 @@ def retrieve_chunks(user_query):
             })
 
     if not semantic_hits:
-
-        print(
-        "\nNo relevant semantic results found."
-    )
+        print("\nNo relevant semantic results found.")
 
     else:
-
         print(
-        "\nBest Semantic Distance:",
-        round(semantic_hits[0]["distance"], 4)
-    )
+            "\nBest Semantic Distance:",
+            round(semantic_hits[0]["distance"], 4)
+        )
 
     # BM25 keyword search
 
@@ -251,7 +247,8 @@ def retrieve_chunks(user_query):
 
         selected_chunks.append({
             **chunk,
-            "rrf_score": score
+            "rrf_score": score,
+            "citation_id": f"S{len(selected_chunks) + 1}"
         })
 
     print("\nTop retrieved chunks:")
@@ -276,43 +273,104 @@ def build_context(retrieved_chunks):
 
     for chunk in retrieved_chunks:
 
+        page_info = ""
+
+        if chunk.get("page_label"):
+            page_info = f"\nPage: {chunk['page_label']}"
+
         context_parts.append(
             f"""
+Citation ID: [{chunk['citation_id']}]
 Source: {chunk['source']}
-Chunk: {chunk['chunk_index']}
+Chunk: {chunk['chunk_index']}{page_info}
 
 Information:
 {chunk['text']}
 """
         )
 
-    return "\n\n".join(context_parts)
+    return "\n".join(context_parts)
 
 
 # --------------------------------------------------
-# 8. GENERATE ANSWER USING GROQ
+# 8. VALIDATE CITATION IDS
+# --------------------------------------------------
+
+def validate_citations(answer, retrieved_chunks):
+
+    # Allow the exact fallback response.
+
+    if answer.strip() == "I don't know":
+        return "I don't know"
+
+    # Collect valid citation IDs from retrieved chunks.
+
+    valid_citations = {
+        f"[{chunk['citation_id']}]"
+        for chunk in retrieved_chunks
+        if chunk.get("citation_id")
+    }
+
+    # Find citation IDs used in the answer.
+
+    answer_citations = set(
+        re.findall(r"\[S\d+\]", answer)
+    )
+
+    # Check for invalid citation IDs.
+
+    invalid_citations = answer_citations - valid_citations
+
+    if invalid_citations:
+
+        invalid_ids = ", ".join(
+            sorted(invalid_citations)
+        )
+
+        return (
+            "Unable to provide this answer because "
+            f"it contains invalid citation IDs: {invalid_ids}"
+        )
+
+    # Reject answers without citation IDs.
+
+    if not answer_citations:
+
+        return (
+            "Unable to provide this answer because "
+            "it does not contain any citation IDs."
+        )
+
+    return answer
+
+
+# --------------------------------------------------
+# 9. GENERATE ANSWER USING GROQ
 # --------------------------------------------------
 
 def generate_answer(user_query, retrieved_chunks):
 
     if not retrieved_chunks:
-        return "I don't know based on the provided documents."
+        return "I don't know"
 
     context = build_context(retrieved_chunks)
 
     system_prompt = """
 You are a document question-answering assistant.
 
-Follow these rules carefully:
+Answer ONLY from the context provided.
 
-1. Answer ONLY using the supplied document context.
-2. Do not use outside knowledge.
-3. Do not invent facts or information.
-4. If the answer is not available in the context,
-   say exactly:
-   I don't know based on the provided documents.
-5. Keep the answer clear and easy to understand.
-6. Mention the source filename used for the answer.
+For every factual statement, include the citation ID
+of the source that supports it.
+
+Use citation IDs in this format: [S1], [S2], [S3].
+
+Only use citation IDs that are provided in the context.
+Never create or guess citation IDs.
+
+If the answer is not available in the context,
+say exactly:
+I don't know
 """
 
     user_prompt = f"""
@@ -355,14 +413,55 @@ Answer using only the document context.
 
     answer = message.content
 
-    return answer.strip() if answer and answer.strip() else (
-    "The model returned an empty answer."
-)
+    if not answer or not answer.strip():
+        return "The model returned an empty answer."
 
+    answer = answer.strip()
+
+    return validate_citations(
+        answer,
+        retrieved_chunks
+    )
 
 
 # --------------------------------------------------
-# 9. COMPLETE RAG QUESTION-ANSWERING PIPELINE
+# 10. DISPLAY SOURCE ATTRIBUTION
+# --------------------------------------------------
+
+def display_sources(answer, retrieved_chunks):
+
+    cited_ids = set(
+        re.findall(r"\[S\d+\]", answer)
+    )
+
+    print("\n" + "=" * 60)
+    print("SOURCES")
+    print("=" * 60)
+
+    displayed_sources = False
+
+    for chunk in retrieved_chunks:
+
+        citation = f"[{chunk.get('citation_id')}]"
+
+        if citation not in cited_ids:
+            continue
+
+        displayed_sources = True
+
+        print(f"\n{citation}")
+        print(f"Source: {chunk['source']}")
+        print(f"Chunk: {chunk['chunk_index']}")
+
+        if chunk.get("page_label"):
+            print(f"Page: {chunk['page_label']}")
+
+    if not displayed_sources:
+        print("No valid source citations available.")
+
+
+# --------------------------------------------------
+# 11. COMPLETE RAG QUESTION-ANSWERING PIPELINE
 # --------------------------------------------------
 
 def answer_question(user_query):
@@ -376,7 +475,7 @@ def answer_question(user_query):
     if not retrieved_chunks:
 
         print("\nFINAL ANSWER:")
-        print("I don't know based on the provided documents.")
+        print("I don't know")
         return
 
     print("\nSending retrieved context to Groq...")
@@ -392,13 +491,18 @@ def answer_question(user_query):
 
     print(answer)
 
+    display_sources(
+        answer,
+        retrieved_chunks
+    )
+
     print("\n" + "=" * 60)
     print("RAG PIPELINE COMPLETED")
     print("=" * 60)
 
 
 # --------------------------------------------------
-# 10. INTERACTIVE QUESTION LOOP
+# 12. INTERACTIVE QUESTION LOOP
 # --------------------------------------------------
 
 if __name__ == "__main__":
@@ -428,16 +532,3 @@ if __name__ == "__main__":
             print("\nAn error occurred:")
             print(type(error).__name__, str(error))
             print("Please check the error before continuing.")
-
-
-def test_tokenize_removes_common_stopwords():
-
-    tokens = rag.tokenize(
-        "What are the reasons for delivery delays?"
-    )
-
-    assert tokens == [
-        "reasons",
-        "delivery",
-        "delays"
-    ]
