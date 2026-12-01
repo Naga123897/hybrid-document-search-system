@@ -1,5 +1,6 @@
 
 import rag_pipeline as rag
+from types import SimpleNamespace
 
 
 # --------------------------------------------------
@@ -181,30 +182,45 @@ def test_retrieve_chunks_uses_bm25_when_semantic_has_no_hits(
 # 4. TEST GROQ ANSWER GENERATION
 # --------------------------------------------------
 
+
 def test_generate_answer_uses_retrieved_context(monkeypatch):
 
     from types import SimpleNamespace
 
-    captured = {}
+    calls = []
 
-    fake_response = SimpleNamespace(
-        choices=[
-            SimpleNamespace(
-                message=SimpleNamespace(
-                    content=(
-                        "A primary key uniquely identifies "
-                        "a row [S1]."
+    responses = [
+        # First response: generated answer
+        SimpleNamespace(
+            choices=[
+                SimpleNamespace(
+                    message=SimpleNamespace(
+                        content=(
+                            "A primary key uniquely identifies "
+                            "a row [S1]."
+                        )
                     )
                 )
-            )
-        ]
-    )
+            ]
+        ),
+
+        # Second response: verification result
+        SimpleNamespace(
+            choices=[
+                SimpleNamespace(
+                    message=SimpleNamespace(
+                        content="SUPPORTED"
+                    )
+                )
+            ]
+        )
+    ]
 
     def fake_create(**kwargs):
 
-        captured.update(kwargs)
+        calls.append(kwargs)
 
-        return fake_response
+        return responses.pop(0)
 
     fake_client = SimpleNamespace(
         chat=SimpleNamespace(
@@ -238,175 +254,27 @@ def test_generate_answer_uses_retrieved_context(monkeypatch):
         "A primary key uniquely identifies a row [S1]."
     )
 
-    user_message = captured["messages"][1]["content"]
+    # Confirm that two API calls happened.
+    assert len(calls) == 2
 
-    assert "What is a primary key?" in user_message
-    assert "A primary key uniquely identifies each row." in user_message
-    assert "databases.txt" in user_message
-
-
-def test_generate_answer_handles_empty_choices(monkeypatch):
-
-    from types import SimpleNamespace
-
-    fake_response = SimpleNamespace(
-        choices=[]
+    # Check the first call contains the question.
+    assert "What is a primary key?" in (
+        calls[0]["messages"][1]["content"]
     )
 
-    fake_client = SimpleNamespace(
-        chat=SimpleNamespace(
-            completions=SimpleNamespace(
-                create=lambda **kwargs: fake_response
-            )
-        )
+    # Check the second call contains the generated answer.
+    assert "A primary key uniquely identifies" in (
+        calls[1]["messages"][1]["content"]
     )
 
-    monkeypatch.setattr(
-        rag,
-        "groq_client",
-        fake_client
+        # Confirm that the retrieved document context is included.
+    assert "A primary key uniquely identifies each row." in (
+        calls[0]["messages"][1]["content"]
     )
 
-    chunks = [
-        {
-            "source": "databases.txt",
-            "chunk_index": 5,
-            "citation_id": "S1",
-            "text": "A primary key uniquely identifies each row."
-        }
-    ]
-
-    answer = rag.generate_answer(
-        "What is a primary key?",
-        chunks
+    assert "databases.txt" in (
+        calls[0]["messages"][1]["content"]
     )
-
-    assert answer == "The model returned an empty answer."
-
-
-def test_generate_answer_handles_missing_message(monkeypatch):
-
-    from types import SimpleNamespace
-
-    fake_response = SimpleNamespace(
-        choices=[
-            SimpleNamespace(message=None)
-        ]
-    )
-
-    fake_client = SimpleNamespace(
-        chat=SimpleNamespace(
-            completions=SimpleNamespace(
-                create=lambda **kwargs: fake_response
-            )
-        )
-    )
-
-    monkeypatch.setattr(
-        rag,
-        "groq_client",
-        fake_client
-    )
-
-    chunks = [
-        {
-            "source": "databases.txt",
-            "chunk_index": 5,
-            "citation_id": "S1",
-            "text": "A primary key uniquely identifies each row."
-        }
-    ]
-
-    answer = rag.generate_answer(
-        "What is a primary key?",
-        chunks
-    )
-
-    assert answer == "The model returned an empty answer."
-
-
-def test_generate_answer_handles_empty_text(monkeypatch):
-
-    from types import SimpleNamespace
-
-    fake_response = SimpleNamespace(
-        choices=[
-            SimpleNamespace(
-                message=SimpleNamespace(content="   ")
-            )
-        ]
-    )
-
-    fake_client = SimpleNamespace(
-        chat=SimpleNamespace(
-            completions=SimpleNamespace(
-                create=lambda **kwargs: fake_response
-            )
-        )
-    )
-
-    monkeypatch.setattr(
-        rag,
-        "groq_client",
-        fake_client
-    )
-
-    chunks = [
-        {
-            "source": "databases.txt",
-            "chunk_index": 5,
-            "citation_id": "S1",
-            "text": "A primary key uniquely identifies each row."
-        }
-    ]
-
-    answer = rag.generate_answer(
-        "What is a primary key?",
-        chunks
-    )
-
-    assert answer == "The model returned an empty answer."
-
-
-def test_generate_answer_propagates_groq_api_errors(monkeypatch):
-
-    import pytest
-    from types import SimpleNamespace
-
-    def fake_create(**kwargs):
-        raise RuntimeError("Groq API unavailable")
-
-    fake_client = SimpleNamespace(
-        chat=SimpleNamespace(
-            completions=SimpleNamespace(
-                create=fake_create
-            )
-        )
-    )
-
-    monkeypatch.setattr(
-        rag,
-        "groq_client",
-        fake_client
-    )
-
-    chunks = [
-        {
-            "source": "databases.txt",
-            "chunk_index": 5,
-            "citation_id": "S1",
-            "text": "A primary key uniquely identifies each row."
-        }
-    ]
-
-    with pytest.raises(
-        RuntimeError,
-        match="Groq API unavailable"
-    ):
-        rag.generate_answer(
-            "What is a primary key?",
-            chunks
-        )
 
 
 # --------------------------------------------------
@@ -561,3 +429,319 @@ def test_tokenize_removes_common_stopwords():
         "delivery",
         "delays"
     ]
+
+
+# --------------------------------------------------
+# 8. TEST ANSWER SUPPORT VERIFICATION
+# --------------------------------------------------
+
+def test_verify_answer_support_accepts_supported_answer(monkeypatch):
+
+    from types import SimpleNamespace
+
+    fake_response = SimpleNamespace(
+        choices=[
+            SimpleNamespace(
+                message=SimpleNamespace(
+                    content="SUPPORTED"
+                )
+            )
+        ]
+    )
+
+    fake_client = SimpleNamespace(
+        chat=SimpleNamespace(
+            completions=SimpleNamespace(
+                create=lambda **kwargs: fake_response
+            )
+        )
+    )
+
+    monkeypatch.setattr(
+        rag,
+        "groq_client",
+        fake_client
+    )
+
+    chunks = [
+        {
+            "source": "databases.txt",
+            "chunk_index": 5,
+            "citation_id": "S1",
+            "text": "A primary key uniquely identifies each row."
+        }
+    ]
+
+    result = rag.verify_answer_support(
+        "A primary key uniquely identifies a row [S1].",
+        chunks
+    )
+
+    assert result is True
+
+
+def test_verify_answer_support_rejects_unsupported_answer(monkeypatch):
+
+    from types import SimpleNamespace
+
+    fake_response = SimpleNamespace(
+        choices=[
+            SimpleNamespace(
+                message=SimpleNamespace(
+                    content="UNSUPPORTED"
+                )
+            )
+        ]
+    )
+
+    fake_client = SimpleNamespace(
+        chat=SimpleNamespace(
+            completions=SimpleNamespace(
+                create=lambda **kwargs: fake_response
+            )
+        )
+    )
+
+    monkeypatch.setattr(
+        rag,
+        "groq_client",
+        fake_client
+    )
+
+    chunks = [
+        {
+            "source": "databases.txt",
+            "chunk_index": 5,
+            "citation_id": "S1",
+            "text": "A primary key uniquely identifies each row."
+        }
+    ]
+
+    result = rag.verify_answer_support(
+        "A primary key was invented in 1990 [S1].",
+        chunks
+    )
+
+    assert result is False
+
+
+def test_verify_answer_support_handles_api_error(monkeypatch):
+
+    def fake_create(**kwargs):
+        raise RuntimeError("Groq verification failed")
+
+    fake_client = SimpleNamespace(
+        chat=SimpleNamespace(
+            completions=SimpleNamespace(
+                create=fake_create
+            )
+        )
+    )
+
+    monkeypatch.setattr(
+        rag,
+        "groq_client",
+        fake_client
+    )
+
+    chunks = [
+        {
+            "source": "databases.txt",
+            "chunk_index": 5,
+            "citation_id": "S1",
+            "text": "A primary key uniquely identifies each row."
+        }
+    ]
+
+    result = rag.verify_answer_support(
+        "A primary key uniquely identifies a row [S1].",
+        chunks
+    )
+
+    assert result is False
+
+
+def test_generate_answer_abstains_when_verification_fails(monkeypatch):
+
+    from types import SimpleNamespace
+
+    fake_responses = [
+        SimpleNamespace(
+            choices=[
+                SimpleNamespace(
+                    message=SimpleNamespace(
+                        content="A primary key was invented in 1990 [S1]."
+                    )
+                )
+            ]
+        ),
+        SimpleNamespace(
+            choices=[
+                SimpleNamespace(
+                    message=SimpleNamespace(
+                        content="UNSUPPORTED"
+                    )
+                )
+            ]
+        )
+    ]
+
+    def fake_create(**kwargs):
+        return fake_responses.pop(0)
+
+    fake_client = SimpleNamespace(
+        chat=SimpleNamespace(
+            completions=SimpleNamespace(
+                create=fake_create
+            )
+        )
+    )
+
+    monkeypatch.setattr(
+        rag,
+        "groq_client",
+        fake_client
+    )
+
+    chunks = [
+        {
+            "source": "databases.txt",
+            "chunk_index": 5,
+            "citation_id": "S1",
+            "text": "A primary key uniquely identifies each row."
+        }
+    ]
+
+    answer = rag.generate_answer(
+        "When was the primary key invented?",
+        chunks
+    )
+
+    assert answer == "I don't know"
+
+
+
+# --------------------------------------------------
+# ADDITIONAL TESTS FOR ANSWER GENERATION ERRORS
+# --------------------------------------------------
+
+def test_generate_answer_handles_empty_choices(monkeypatch):
+
+    fake_response = SimpleNamespace(choices=[])
+
+    fake_client = SimpleNamespace(
+        chat=SimpleNamespace(
+            completions=SimpleNamespace(
+                create=lambda **kwargs: fake_response
+            )
+        )
+    )
+
+    monkeypatch.setattr(rag, "groq_client", fake_client)
+
+    chunks = [
+        {
+            "source": "databases.txt",
+            "chunk_index": 5,
+            "citation_id": "S1",
+            "text": "A primary key uniquely identifies each row."
+        }
+    ]
+
+    answer = rag.generate_answer("What is a primary key?", chunks)
+
+    assert answer == "The model returned an empty answer."
+
+
+def test_generate_answer_handles_missing_message(monkeypatch):
+
+    fake_response = SimpleNamespace(
+        choices=[SimpleNamespace(message=None)]
+    )
+
+    fake_client = SimpleNamespace(
+        chat=SimpleNamespace(
+            completions=SimpleNamespace(
+                create=lambda **kwargs: fake_response
+            )
+        )
+    )
+
+    monkeypatch.setattr(rag, "groq_client", fake_client)
+
+    chunks = [
+        {
+            "source": "databases.txt",
+            "chunk_index": 5,
+            "citation_id": "S1",
+            "text": "A primary key uniquely identifies each row."
+        }
+    ]
+
+    answer = rag.generate_answer("What is a primary key?", chunks)
+
+    assert answer == "The model returned an empty answer."
+
+
+def test_generate_answer_handles_empty_text(monkeypatch):
+
+    fake_response = SimpleNamespace(
+        choices=[
+            SimpleNamespace(
+                message=SimpleNamespace(content="   ")
+            )
+        ]
+    )
+
+    fake_client = SimpleNamespace(
+        chat=SimpleNamespace(
+            completions=SimpleNamespace(
+                create=lambda **kwargs: fake_response
+            )
+        )
+    )
+
+    monkeypatch.setattr(rag, "groq_client", fake_client)
+
+    chunks = [
+        {
+            "source": "databases.txt",
+            "chunk_index": 5,
+            "citation_id": "S1",
+            "text": "A primary key uniquely identifies each row."
+        }
+    ]
+
+    answer = rag.generate_answer("What is a primary key?", chunks)
+
+    assert answer == "The model returned an empty answer."
+
+
+def test_generate_answer_propagates_groq_api_errors(monkeypatch):
+
+    import pytest
+
+    def fake_create(**kwargs):
+        raise RuntimeError("Groq API unavailable")
+
+    fake_client = SimpleNamespace(
+        chat=SimpleNamespace(
+            completions=SimpleNamespace(
+                create=fake_create
+            )
+        )
+    )
+
+    monkeypatch.setattr(rag, "groq_client", fake_client)
+
+    chunks = [
+        {
+            "source": "databases.txt",
+            "chunk_index": 5,
+            "citation_id": "S1",
+            "text": "A primary key uniquely identifies each row."
+        }
+    ]
+
+    with pytest.raises(RuntimeError, match="Groq API unavailable"):
+        rag.generate_answer("What is a primary key?", chunks)
